@@ -1,0 +1,5 @@
+# Never commit keiba.go.jp-derived data or credentials to this public UI repository
+data/
+*.env
+*.token
+.DS_Store
