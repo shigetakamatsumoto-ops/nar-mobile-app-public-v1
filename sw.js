@@ -1,5 +1,5 @@
 const SHELL_PREFIX = "nar-mobile-shell-";
-const SHELL_CACHE = "nar-mobile-shell-v1.1.2";
+const SHELL_CACHE = "nar-mobile-shell-v1.1.3";
 const SHELL_ASSETS = [
   "./",
   "./index.html",

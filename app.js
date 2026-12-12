@@ -370,12 +370,24 @@ function renderTodayTab(data) {
 
   const s2 = vs["NR01-2"] || {};
   const s3 = vs["NR01-3"] || {};
-  els.nr2Counts.textContent = `${s2.total_picks ?? 0}点 (済${s2.settled_picks ?? 0} / 的中${s2.hits ?? 0})`;
-  els.nr2Money.textContent = `${(s2.stake_yen ?? 0).toLocaleString()} / ${(s2.payout_yen ?? 0).toLocaleString()}円`;
-  els.nr2Roi.textContent = s2.roi != null ? `${(s2.roi * 100).toFixed(1)}%` : "—";
-  els.nr3Counts.textContent = `${s3.total_picks ?? 0}点 (済${s3.settled_picks ?? 0} / 的中${s3.hits ?? 0})`;
-  els.nr3Money.textContent = `${(s3.stake_yen ?? 0).toLocaleString()} / ${(s3.payout_yen ?? 0).toLocaleString()}円`;
-  els.nr3Roi.textContent = s3.roi != null ? `${(s3.roi * 100).toFixed(1)}%` : "—";
+  const fmtTodayCounts = (st) => `${st.total_picks ?? 0}点 (済${st.settled_picks ?? 0} / 的中${st.hits ?? 0} / ${fmtPct(st.hit_rate)})`;
+  const fmtTodayMoney = (st) => {
+    const p = st.profit_yen != null ? `${st.profit_yen >= 0 ? "+" : ""}${Number(st.profit_yen).toLocaleString()}円` : "—";
+    return `${(st.stake_yen ?? 0).toLocaleString()} / ${(st.payout_yen ?? 0).toLocaleString()}円 (${p})`;
+  };
+  const fmtTodayRoiHp = (st) => {
+    const roiStr = st.roi != null ? `${(st.roi * 100).toFixed(1)}%` : "—";
+    const maxStr = st.max_payout_yen != null ? `最大${Number(st.max_payout_yen).toLocaleString()}円` : "最大—";
+    const hp5 = st.high_payout_ge_500_count ?? 0;
+    const hp10 = st.high_payout_ge_1000_count ?? 0;
+    return `${roiStr} / ${maxStr} / ≥500:${hp5} ≥1000:${hp10}`;
+  };
+  els.nr2Counts.textContent = fmtTodayCounts(s2);
+  els.nr2Money.textContent = fmtTodayMoney(s2);
+  els.nr2Roi.textContent = fmtTodayRoiHp(s2);
+  els.nr3Counts.textContent = fmtTodayCounts(s3);
+  els.nr3Money.textContent = fmtTodayMoney(s3);
+  els.nr3Roi.textContent = fmtTodayRoiHp(s3);
 
   if (data.status === "NON_RACE_DAY" || !data.races.length) {
     els.venueChips.innerHTML = `<button class="chip active" data-venue="ALL" type="button">非開催日 (0)</button>`;
@@ -532,6 +544,15 @@ function fmtProfit(v) {
   return `<span class="${cls}">${v >= 0 ? "+" : ""}${Number(v).toLocaleString()}円</span>`;
 }
 
+function fmtHighPayout(st) {
+  if (!st || st.high_payout_ge_500_count == null) return "—";
+  const c5 = st.high_payout_ge_500_count ?? 0;
+  const r5 = st.high_payout_ge_500_rate != null ? `${(st.high_payout_ge_500_rate * 100).toFixed(1)}%` : "—";
+  const c10 = st.high_payout_ge_1000_count ?? 0;
+  const r10 = st.high_payout_ge_1000_rate != null ? `${(st.high_payout_ge_1000_rate * 100).toFixed(1)}%` : "—";
+  return `≥500:${c5}(${r5}) / ≥1000:${c10}(${r10})`;
+}
+
 function renderAnalyticsTab() {
   const an = state.analytics;
   if (!an || !an.cumulative) {
@@ -540,7 +561,7 @@ function renderAnalyticsTab() {
   }
   els.analyticsUpdated.textContent = `更新: ${formatJstDateTime(an.generated_at_jst)}（${(an.days_included || []).length}日分）`;
 
-  // 1. Cumulative A vs B comparison (with ADD-01 refund & effective stake separation)
+  // 1. Cumulative A vs B comparison (with ADD-01 refund & effective stake separation + N05 max payout & high-payout freq)
   const ca = an.cumulative.method_a_original || {};
   const cb = an.cumulative.method_b_stop_filtered || {};
   const rows = [];
@@ -551,10 +572,10 @@ function renderAnalyticsTab() {
       const refN = st.refunded_tickets ?? 0;
       const effStake = st.effective_stake_yen ?? st.stake_yen ?? 0;
       const refYen = st.refund_yen ?? 0;
-      rows.push(`<tr><td>${sid}</td><td>${lbl}</td><td class="mono">${validN}${refN ? ` (返${refN})` : ""}</td><td class="mono">${st.hits}</td><td class="mono">${fmtPct(st.hit_rate)}</td><td class="mono">${fmtYen(effStake)}${refYen ? ` / 返${fmtYen(refYen)}` : ""}</td><td class="mono">${fmtYen(st.payout_yen)}</td><td class="mono">${fmtProfit(st.profit_yen)}</td><td class="mono">${st.roi == null ? "算出対象外" : fmtPct(st.roi)}</td></tr>`);
+      rows.push(`<tr><td>${sid}</td><td>${lbl}</td><td class="mono">${validN}${refN ? ` (返${refN})` : ""}</td><td class="mono">${st.hits}</td><td class="mono">${fmtPct(st.hit_rate)}</td><td class="mono">${fmtYen(effStake)}${refYen ? ` / 返${fmtYen(refYen)}` : ""}</td><td class="mono">${fmtYen(st.payout_yen)}</td><td class="mono">${fmtProfit(st.profit_yen)}</td><td class="mono">${st.roi == null ? "算出対象外" : fmtPct(st.roi)}</td><td class="mono">${fmtYen(st.max_payout_yen)}</td><td class="mono">${fmtHighPayout(st)}</td></tr>`);
     }
   }
-  els.cumComparisonBox.innerHTML = `<table class="stats-table"><thead><tr><th>戦略</th><th>方式</th><th>有効点数</th><th>的中</th><th>的中率</th><th>有効投資</th><th>払戻</th><th>収支</th><th>回収率</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
+  els.cumComparisonBox.innerHTML = `<table class="stats-table"><thead><tr><th>戦略</th><th>方式</th><th>有効点数</th><th>的中</th><th>的中率</th><th>有効投資</th><th>払戻</th><th>収支</th><th>回収率</th><th>最大払戻</th><th>高配当頻度</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
 
   // 1b. ADD-03 Forward verification tier breakdown (A Strict FORWARD / B Deadline Missed / C Excluded)
   const ft = an.forward_tiers?.method_a_original;
@@ -568,20 +589,28 @@ function renderAnalyticsTab() {
       ]) {
         const st = ft[tk]?.[sid];
         if (!st) continue;
-        fRows.push(`<tr><td>${sid}</td><td>${tl}</td><td class="mono">${st.valid_races ?? 0}R</td><td class="mono">${st.valid_tickets ?? 0}</td><td class="mono">${st.hits ?? 0}</td><td class="mono">${fmtPct(st.hit_rate)}</td><td class="mono">${fmtYen(st.effective_stake_yen)}</td><td class="mono">${fmtYen(st.payout_yen)}</td><td class="mono">${fmtProfit(st.profit_yen)}</td><td class="mono">${st.roi == null ? "算出対象外" : fmtPct(st.roi)}</td></tr>`);
+        fRows.push(`<tr><td>${sid}</td><td>${tl}</td><td class="mono">${st.valid_races ?? 0}R</td><td class="mono">${st.valid_tickets ?? 0}</td><td class="mono">${st.hits ?? 0}</td><td class="mono">${fmtPct(st.hit_rate)}</td><td class="mono">${fmtYen(st.effective_stake_yen)}</td><td class="mono">${fmtYen(st.payout_yen)}</td><td class="mono">${fmtProfit(st.profit_yen)}</td><td class="mono">${st.roi == null ? "算出対象外" : fmtPct(st.roi)}</td><td class="mono">${fmtYen(st.max_payout_yen)}</td><td class="mono">${fmtHighPayout(st)}</td></tr>`);
       }
     }
     const cNote = an.forward_verification_policy?.excluded_note || "区分C（確定オッズ過去再現・2026-12-10）は前向き検証累積から除外。";
-    els.forwardTierBox.innerHTML = `<table class="stats-table"><thead><tr><th>戦略</th><th>検証区分</th><th>対象R</th><th>有効点</th><th>的中</th><th>的中率</th><th>有効投資</th><th>払戻</th><th>収支</th><th>回収率</th></tr></thead><tbody>${fRows.join("")}</tbody></table><p class="muted" style="margin-top:8px;font-size:12px;">※ ${escapeHtml(cNote)}</p>`;
+    els.forwardTierBox.innerHTML = `<table class="stats-table"><thead><tr><th>戦略</th><th>検証区分</th><th>対象R</th><th>有効点</th><th>的中</th><th>的中率</th><th>有効投資</th><th>払戻</th><th>収支</th><th>回収率</th><th>最大払戻</th><th>高配当頻度</th></tr></thead><tbody>${fRows.join("")}</tbody></table><p class="muted" style="margin-top:8px;font-size:12px;">※ ${escapeHtml(cNote)}</p>`;
   }
 
-  // 2. Daily Profit & ROI
+  // 2. Daily Profit, ROI, Hit Rate, Max Payout & High-Payout Freq
+  const fmtDayCell = (st) => {
+    const t = st.valid_tickets ?? 0;
+    const h = st.hits ?? 0;
+    const hr = fmtPct(st.hit_rate);
+    const mp = st.max_payout_yen != null ? `最大${Number(st.max_payout_yen).toLocaleString()}円` : "最大—";
+    const hp = st.high_payout_ge_500_count != null ? `≥500:${st.high_payout_ge_500_count}` : "";
+    return `${t}点/的中${h}(${hr}) / ${fmtProfit(st.profit_yen)} (${fmtPct(st.roi)}) / ${mp}${hp ? `・${hp}` : ""}`;
+  };
   const dRows = (an.daily || []).map((d) => {
     const a2 = d.method_a?.["NR01-2"] || {};
     const b2 = d.method_b?.["NR01-2"] || {};
     const a3 = d.method_a?.["NR01-3"] || {};
     const b3 = d.method_b?.["NR01-3"] || {};
-    return `<tr><td class="mono">${d.date}</td><td class="mono">${d.predicted_races}/${d.total_races}R</td><td class="mono">${fmtProfit(a2.profit_yen)} (${fmtPct(a2.roi)})</td><td class="mono">${fmtProfit(b2.profit_yen)} (${fmtPct(b2.roi)})</td><td class="mono">${fmtProfit(a3.profit_yen)} (${fmtPct(a3.roi)})</td><td class="mono">${fmtProfit(b3.profit_yen)} (${fmtPct(b3.roi)})</td></tr>`;
+    return `<tr><td class="mono">${d.date}</td><td class="mono">${d.predicted_races}/${d.total_races}R</td><td class="mono">${fmtDayCell(a2)}</td><td class="mono">${fmtDayCell(b2)}</td><td class="mono">${fmtDayCell(a3)}</td><td class="mono">${fmtDayCell(b3)}</td></tr>`;
   }).join("");
   els.dailyTableBox.innerHTML = `<table class="stats-table"><thead><tr><th>開催日</th><th>予想R</th><th>NR01-2 (A原戦略)</th><th>NR01-2 (B中止反映)</th><th>NR01-3 (A原戦略)</th><th>NR01-3 (B中止反映)</th></tr></thead><tbody>${dRows}</tbody></table>`;
 
